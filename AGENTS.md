@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- All user records live in one localStorage key through `src/lib/store.ts` (`useAppState`, `actions`); pages never read storage directly. Why: one source keeps every page and statistic in step.
+- Pages render `PageSkeleton` until `useStoreReady()` is true. Why: the server has no access to browser storage, so rendering data earlier causes hydration mismatches.
+- Statistics come only from `computeStats` in `src/lib/stats.ts`, never hard-coded. Why: dashboard and analytics must agree and follow the records.
+- Uploaded files are stored in IndexedDB via `src/lib/files-db.ts`; only their details go in the store. Why: localStorage is too small for files.
+- Add/edit dialogs for applications, interviews and reminders open through `useUi()` in `src/components/ui-context.tsx`. Why: one form per record type, reachable from any page.
+- Colors come from tokens in `src/styles.css` (light default, `.dark` for the purple theme); no raw color utilities in components. Why: both themes must stay consistent.
+- Routing is TanStack Router (the template's fixed router), not React Router.
