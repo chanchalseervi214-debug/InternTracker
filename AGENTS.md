@@ -38,3 +38,5 @@ use the editor.
 - Add/edit dialogs for applications, interviews and reminders open through `useUi()` in `src/components/ui-context.tsx`. Why: one form per record type, reachable from any page.
 - Colors come from tokens in `src/styles.css` (light default, `.dark` for the purple theme); no raw color utilities in components. Why: both themes must stay consistent.
 - Routing is TanStack Router (the template's fixed router), not React Router.
+
+- Authentication uses the generated Lovable Cloud client and a single AuthProvider listener; account fields stay in auth metadata with no profiles table. Why: real sessions remain separate from the existing device-local tracker store.

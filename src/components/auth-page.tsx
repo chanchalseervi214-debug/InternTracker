@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Logo } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { authErrorMessage, emailSchema, loginSchema, resetSchema, signupSchema } from "@/lib/auth-validation";
@@ -63,9 +64,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
   }
   return <div className="min-h-svh w-full p-3 sm:p-6 lg:p-8"><div className="mx-auto grid min-h-[calc(100svh-3rem)] max-w-7xl overflow-hidden rounded-[2rem] bg-card shadow-card lg:grid-cols-[1.05fr_1fr]">
     <aside className="relative flex flex-col justify-between overflow-hidden bg-glow p-7 text-primary-foreground sm:p-10 lg:p-12">
-      <Link to="/" className="relative z-10 flex items-center gap-3 font-display text-2xl"><span className="flex size-10 items-center justify-center rounded-xl bg-primary-foreground/15"><Sparkles className="size-5" /></span>InternTrack</Link>
-      <div className="relative z-10 py-10 lg:py-24"><p className="mb-5 text-xs font-semibold tracking-[0.25em] text-primary-foreground/70">{c.eyebrow}</p><h1 className="max-w-md text-4xl font-medium leading-[1.12] sm:text-5xl lg:text-6xl">{c.title}</h1><p className="mt-6 max-w-sm text-sm leading-7 text-primary-foreground/75">A little more clarity. A lot more possibility. Make room for what comes next.</p><div className="mt-8 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 px-4 py-2 text-xs"><ShieldCheck className="size-4" /> Real accounts. Secure sign-in.</div></div>
-      <p className="relative z-10 text-xs text-primary-foreground/60">Your journey, one step at a time.</p><div aria-hidden className="pointer-events-none absolute -bottom-28 -right-24 size-96 rounded-full border-[50px] border-primary-foreground/5" />
+      <Link to="/" className="relative z-10 flex items-center gap-3 font-display text-2xl"><Logo />InternTrack</Link>
+      <div className="relative z-10 hidden py-10 lg:block lg:py-24"><p className="mb-5 text-xs font-semibold tracking-[0.25em] text-primary-foreground/70">{c.eyebrow}</p><h1 className="max-w-md text-4xl font-medium leading-[1.12] sm:text-5xl lg:text-6xl">{c.title}</h1><p className="mt-6 max-w-sm text-sm leading-7 text-primary-foreground/75">A little more clarity. A lot more possibility. Make room for what comes next.</p><div className="mt-8 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 px-4 py-2 text-xs"><ShieldCheck className="size-4" /> Real accounts. Secure sign-in.</div></div>
+      <p className="relative z-10 hidden text-xs text-primary-foreground/60 lg:block">Your journey, one step at a time.</p><div aria-hidden className="pointer-events-none absolute -bottom-28 -right-24 size-96 rounded-full border-[50px] border-primary-foreground/5" />
     </aside>
     <main className="flex flex-col justify-center px-6 py-10 sm:px-12 lg:px-16"><div className="mx-auto w-full max-w-sm"><Link to="/" className="mb-10 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Back to website</Link><div className="mb-6 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">{mode === "forgot" ? <Mail /> : <LockKeyhole />}</div><h2 className="text-3xl font-medium">{c.heading}</h2><p className="mb-8 mt-2 text-sm leading-6 text-muted-foreground">{c.description}</p>
     {ready && session && !recovery && (mode === "login" || mode === "signup") ? <div className="space-y-4"><p className="text-sm">You’re signed in as {session.user.email}.</p><Button asChild className="h-12 w-full rounded-full"><Link to="/">Continue to website<ArrowRight /></Link></Button><Button variant="soft" className="w-full" onClick={() => void logout().catch(() => setError("Unable to sign out. Please try again."))}>Sign out</Button>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</div> : <form onSubmit={(e) => void submit(e)} noValidate className="space-y-5">
