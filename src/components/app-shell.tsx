@@ -1,6 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { addDays } from "date-fns";
 import { Bell, CalendarDays, Menu, Plus, Search, Settings as SettingsIcon } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/components/auth-context";
 import type { ReactNode } from "react";
 import { ALL_NAV, MAIN_NAV, SETTINGS_NAV, TOOL_NAV, isActivePath, type NavItem } from "@/components/nav";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -205,6 +207,7 @@ function Notifications() {
 }
 
 function Topbar() {
+  const { session, ready, logout } = useAuth();
   const ui = useUi();
   const { settings } = useAppState();
   return (
@@ -225,14 +228,14 @@ function Topbar() {
           <span className="hidden sm:inline">Add Application</span>
         </Button>
         <Notifications />
-        <DropdownMenu>
+        {ready && !session ? <Button asChild variant="soft" className="h-11"><Link to="/login">Sign in</Link></Button> : <DropdownMenu>
           <DropdownMenuTrigger className="cursor-pointer rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label="Account menu">
             <UserAvatar className="size-11" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-2xl">
             <DropdownMenuLabel>
-              <span className="block truncate">{settings.name || "Your profile"}</span>
-              {settings.email && <span className="block truncate text-xs font-normal text-muted-foreground">{settings.email}</span>}
+              <span className="block truncate">{typeof session?.user.user_metadata["full_name"] === "string" ? session.user.user_metadata["full_name"] : "Your account"}</span>
+              {session?.user.email && <span className="block truncate text-xs font-normal text-muted-foreground">{session.user.email}</span>}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
@@ -241,8 +244,9 @@ function Topbar() {
             <DropdownMenuItem asChild>
               <Link to="/documents">My documents</Link>
             </DropdownMenuItem>
+            {session && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => void logout().catch(() => toast.error("Unable to sign out. Please try again."))}>Sign out</DropdownMenuItem></>}
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
       </div>
     </header>
   );
@@ -272,6 +276,7 @@ function MobileNav() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (["/login", "/signup", "/forgot-password", "/reset-password"].includes(pathname)) return <>{children}</>;
   return (
     <div className="flex min-h-svh w-full">
       <AppSidebar />

@@ -16,6 +16,7 @@ import { AppShell } from "@/components/app-shell";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/components/auth-context";
 import { UiProvider } from "@/components/ui-context";
 import { STORAGE_KEY, hydrateStore, useAppState, useStoreReady } from "@/lib/store";
 
@@ -150,6 +151,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <AuthProvider>
       <TooltipProvider delayDuration={200}>
         <SidebarProvider>
           <UiProvider>
@@ -161,6 +163,7 @@ function RootComponent() {
         </SidebarProvider>
       </TooltipProvider>
       <Toaster position="top-center" richColors />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
