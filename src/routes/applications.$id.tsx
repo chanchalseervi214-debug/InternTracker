@@ -191,8 +191,14 @@ function ApplicationDetails() {
             <Select
               value={app.status}
               onValueChange={(v) => {
-                actions.moveApplication(app.id, v as Status);
-                toast.success(`Status changed to ${STATUS_LABEL[v as Status]}`);
+                const status = v as Status;
+                void actions.moveApplication(app.id, status).then(() => {
+                  toast.success(`Status changed to ${STATUS_LABEL[status]}`);
+                }).catch((error: unknown) => {
+                  toast.error("Couldn't update the application status.", {
+                    description: error instanceof Error ? error.message : "Please try again.",
+                  });
+                });
               }}
             >
               <SelectTrigger aria-label="Application status" className="mt-4 h-11 rounded-full border-0 bg-card text-card-foreground">
@@ -287,9 +293,14 @@ function ApplicationDetails() {
         title={`Delete ${app.company}?`}
         description="This removes the application with its interviews and reminders. It can't be undone."
         onConfirm={() => {
-          actions.deleteApplication(app.id);
-          toast.success(`${app.company} deleted`);
-          void navigate({ to: "/applications" });
+          void actions.deleteApplication(app.id).then(() => {
+            toast.success(`${app.company} deleted`);
+            return navigate({ to: "/applications" });
+          }).catch((error: unknown) => {
+            toast.error("Couldn't delete this application.", {
+              description: error instanceof Error ? error.message : "Please try again.",
+            });
+          });
         }}
       />
     </div>

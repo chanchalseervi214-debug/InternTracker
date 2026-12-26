@@ -154,9 +154,14 @@ function RemindersPage() {
         description={`"${deleting?.title ?? ""}" will be removed. This can't be undone.`}
         onConfirm={() => {
           if (!deleting) return;
-          actions.deleteReminder(deleting.id);
-          toast.success("Reminder deleted");
-          setDeleting(null);
+          void actions.deleteReminder(deleting.id).then(() => {
+            toast.success("Reminder deleted");
+            setDeleting(null);
+          }).catch((error: unknown) => {
+            toast.error("Couldn't delete this reminder.", {
+              description: error instanceof Error ? error.message : "Please try again.",
+            });
+          });
         }}
       />
     </div>

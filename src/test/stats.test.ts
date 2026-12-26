@@ -55,6 +55,28 @@ describe("computeStats", () => {
     expect(stats.interviewsScheduled).toBe(1);
   });
 
+  it("counts priorities and upcoming versus overdue application follow-ups", () => {
+    const result = computeStats(
+      [
+        app("high", "applied", "2026-12-01", {
+          priority: "high",
+          followUpDate: "2026-12-12",
+        }),
+        app("low", "rejected", "2026-12-02", {
+          priority: "low",
+          followUpDate: "2026-12-11",
+        }),
+        app("medium", "interview", "2026-12-03", { followUpDate: "2026-12-20" }),
+      ],
+      [],
+      now,
+    );
+
+    expect(result.byPriority).toEqual({ high: 1, medium: 1, low: 1 });
+    expect(result.followUpsUpcoming).toBe(2);
+    expect(result.followUpsOverdue).toBe(1);
+  });
+
   it("works out selection, rejection and interview rates as a share of all applications", () => {
     expect(stats.selectionRate).toBe(13); // 1 of 8
     expect(stats.rejectionRate).toBe(25); // 2 of 8

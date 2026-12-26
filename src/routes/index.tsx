@@ -145,6 +145,28 @@ function Dashboard() {
             <StatCard icon={XCircle} tone="bg-destructive/12 text-destructive" value={stats.byStatus.rejected} unit="rejected" label="Rejected Applications" note={`${stats.rejectionRate}% of all applications`} />
           </div>
 
+          <section className={cn(panel, "p-5 sm:p-6")} aria-labelledby="priority-follow-up-title">
+            <h2 id="priority-follow-up-title" className="text-xl font-medium">
+              Priorities & follow-ups
+            </h2>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+              {[
+                { label: "High priority", value: stats.byPriority.high, tone: "text-destructive" },
+                { label: "Medium priority", value: stats.byPriority.medium, tone: "text-warning" },
+                { label: "Low priority", value: stats.byPriority.low, tone: "text-muted-foreground" },
+                { label: "Upcoming follow-ups", value: stats.followUpsUpcoming, tone: "text-primary" },
+                { label: "Overdue follow-ups", value: stats.followUpsOverdue, tone: "text-destructive" },
+              ].map((item) => (
+                <div key={item.label} className="rounded-2xl bg-muted p-4">
+                  <p className={cn("font-display text-3xl leading-none tabular-nums", item.tone)}>
+                    {item.value}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground sm:text-sm">{item.label}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
           <section className={cn(panel, "p-5 sm:p-6")} aria-labelledby="activity-title">
             <div className="grid gap-5 md:grid-cols-[190px_minmax(0,1fr)]">
               <div>

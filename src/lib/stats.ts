@@ -1,5 +1,12 @@
 import { format, getDay, parseISO, startOfMonth, subMonths } from "date-fns";
-import { STATUSES, type Application, type Interview, type Status } from "./types";
+import {
+  PRIORITIES,
+  STATUSES,
+  type Application,
+  type Interview,
+  type Priority,
+  type Status,
+} from "./types";
 import { todayStr } from "./format";
 
 export interface MonthBucket {
@@ -11,6 +18,9 @@ export interface MonthBucket {
 export interface Stats {
   total: number;
   byStatus: Record<Status, number>;
+  byPriority: Record<Priority, number>;
+  followUpsUpcoming: number;
+  followUpsOverdue: number;
   /** Upcoming interviews dated today or later. */
   interviewsScheduled: number;
   /** Applications that got as far as an interview. */
@@ -50,9 +60,19 @@ export function computeStats(
 ): Stats {
   const total = applications.length;
   const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<Status, number>;
-  for (const a of applications) byStatus[a.status] += 1;
+  const byPriority = Object.fromEntries(PRIORITIES.map((p) => [p, 0])) as Record<Priority, number>;
+  for (const a of applications) {
+    byStatus[a.status] += 1;
+    byPriority[a.priority] += 1;
+  }
 
   const today = todayStr(now);
+  const followUpsUpcoming = applications.filter(
+    (a) => a.followUpDate && a.followUpDate >= today,
+  ).length;
+  const followUpsOverdue = applications.filter(
+    (a) => a.followUpDate && a.followUpDate < today,
+  ).length;
   const interviewsScheduled = interviews.filter(
     (i) => i.status === "upcoming" && i.date >= today,
   ).length;
@@ -105,6 +125,9 @@ export function computeStats(
   return {
     total,
     byStatus,
+    byPriority,
+    followUpsUpcoming,
+    followUpsOverdue,
     interviewsScheduled,
     reachedInterview,
     reachedAssessment,

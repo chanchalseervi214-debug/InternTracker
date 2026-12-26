@@ -31,8 +31,13 @@ export const Route = createFileRoute("/pipeline")({
 
 function move(app: Application, status: Status) {
   if (app.status === status) return;
-  actions.moveApplication(app.id, status);
-  toast.success(`${app.company} moved to ${STATUS_LABEL[status]}`);
+  void actions.moveApplication(app.id, status).then(() => {
+    toast.success(`${app.company} moved to ${STATUS_LABEL[status]}`);
+  }).catch((error: unknown) => {
+    toast.error("Couldn't update the application status.", {
+      description: error instanceof Error ? error.message : "Please try again.",
+    });
+  });
 }
 
 function CardBody({ app, dateFormat, overlay }: { app: Application; dateFormat: string; overlay?: boolean }) {

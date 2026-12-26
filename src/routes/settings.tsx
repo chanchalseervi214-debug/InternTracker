@@ -18,6 +18,11 @@ import { clearFiles } from "@/lib/files-db";
 import { DATE_FORMATS, initials, todayStr } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 import { actions, hasSampleData, useAppState, useStoreReady } from "@/lib/store";
+import {
+  removeProfilePicture,
+  saveProfile,
+  uploadProfilePicture,
+} from "@/lib/supabase-data";
 import { CURRENCIES, type Currency, type Settings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/use-auth";
@@ -27,7 +32,7 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
-async function toAvatar(file: File): Promise<string> {
+async function toAvatar(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const size = 192;
   const canvas = document.createElement("canvas");
@@ -47,10 +52,17 @@ async function toAvatar(file: File): Promise<string> {
     size,
     size,
   );
-  return canvas.toDataURL("image/jpeg", 0.85);
+  bitmap.close();
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("The image could not be encoded."))),
+      "image/jpeg",
+      0.85,
+    );
+  });
 }
 
-function ProfileForm({ settings }: { settings: Settings }) {
+function ProfileForm({ settings, userId }: { settings: Settings; userId: string }) {
   const [f, setF] = useState({
     name: settings.name,
     email: settings.email,
@@ -59,10 +71,11 @@ function ProfileForm({ settings }: { settings: Settings }) {
     graduationYear: settings.graduationYear,
   });
   const [errors, setErrors] = useState<Partial<Record<keyof typeof f, string>>>({});
+  const [saving, setSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const set = (key: keyof typeof f) => (value: string) => setF((p) => ({ ...p, [key]: value }));
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const next: typeof errors = {};
     if (!f.name.trim()) next.name = "Enter your name.";
@@ -72,14 +85,25 @@ function ProfileForm({ settings }: { settings: Settings }) {
       next.graduationYear = "Enter a four-digit year.";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    actions.updateSettings({
-      name: f.name.trim(),
-      email: f.email.trim(),
-      education: f.education.trim(),
-      college: f.college.trim(),
-      graduationYear: f.graduationYear.trim(),
-    });
-    toast.success("Profile saved");
+    setSaving(true);
+    try {
+      const profile = {
+        name: f.name.trim(),
+        email: f.email.trim(),
+        education: f.education.trim(),
+        college: f.college.trim(),
+        graduationYear: f.graduationYear.trim(),
+      };
+      await saveProfile(userId, profile);
+      actions.updateProfileSettings(profile);
+      toast.success("Profile saved");
+    } catch (error) {
+      toast.error("Couldn't save your profile.", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function pickPhoto(e: ChangeEvent<HTMLInputElement>) {
@@ -87,15 +111,37 @@ function ProfileForm({ settings }: { settings: Settings }) {
     e.target.value = "";
     if (!file) return;
     try {
-      actions.updateSettings({ photo: await toAvatar(file) });
+      const photo = await uploadProfilePicture(userId, await toAvatar(file));
+      actions.updateProfileSettings({ photo, photoPath: `${userId}/profile.jpg` });
       toast.success("Profile photo updated");
-    } catch {
-      toast.error("That image couldn't be read. Try a JPG or PNG.");
+    } catch (error) {
+      toast.error("Couldn't update your profile photo.", {
+        description:
+          error instanceof Error ? error.message : "Check the image and try again.",
+      });
+    }
+  }
+
+  async function clearPhoto() {
+    try {
+      const cleanupError = await removeProfilePicture(userId, settings.photoPath ?? null);
+      actions.updateProfileSettings({ photo: "", photoPath: "" });
+      if (cleanupError) {
+        toast.warning("Profile photo removed; its storage file couldn't be deleted.", {
+          description: cleanupError.message,
+        });
+      } else {
+        toast.success("Profile photo removed");
+      }
+    } catch (error) {
+      toast.error("Couldn't remove your profile photo.", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-5">
+    <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5">
       <div className="flex flex-wrap items-center gap-4">
         <Avatar className="size-20">
           {settings.photo && <AvatarImage src={settings.photo} alt="Your profile photo" />}
@@ -121,10 +167,7 @@ function ProfileForm({ settings }: { settings: Settings }) {
               type="button"
               variant="ghost"
               className="rounded-full"
-              onClick={() => {
-                actions.updateSettings({ photo: "" });
-                toast.success("Profile photo removed");
-              }}
+              onClick={() => void clearPhoto()}
             >
               Remove
             </Button>
@@ -171,8 +214,8 @@ function ProfileForm({ settings }: { settings: Settings }) {
           placeholder="2027"
         />
       </div>
-      <Button type="submit" variant="cta" className="h-11 px-6">
-        Save profile
+      <Button type="submit" variant="cta" className="h-11 px-6" disabled={saving}>
+        {saving ? "Saving…" : "Save profile"}
       </Button>
     </form>
   );
@@ -205,7 +248,16 @@ function SettingsPage() {
     e.target.value = "";
     if (!file) return;
     const { records, errors } = csvToApplications(await file.text());
-    if (records.length > 0) actions.importApplications(records);
+    if (records.length > 0) {
+      try {
+        await actions.importApplications(records);
+      } catch (error) {
+        toast.error("Couldn't import applications.", {
+          description: error instanceof Error ? error.message : "Please try again.",
+        });
+        return;
+      }
+    }
     if (records.length > 0 && errors.length === 0)
       toast.success(`Imported ${records.length} applications`);
     else if (records.length > 0)
@@ -253,7 +305,7 @@ function SettingsPage() {
             <p className="mb-5 mt-1 text-sm text-muted-foreground">
               Shown in the sidebar and on your dashboard greeting.
             </p>
-            <ProfileForm settings={settings} />
+            <ProfileForm settings={settings} userId={userId} />
           </section>
 
           <section className={cn(panel, "p-5 sm:p-6")} aria-labelledby="prefs-title">
@@ -349,7 +401,7 @@ function SettingsPage() {
               Data management
             </h2>
             <p className="mb-4 mt-1 text-sm text-muted-foreground">
-              Everything is saved in this browser on this device.
+              Applications and profile details sync to your account. Other tracker data stays on this device.
             </p>
             <div className="space-y-2">
               <Button variant="soft" className="h-11 w-full justify-start px-4" onClick={exportCsv}>
@@ -412,13 +464,18 @@ function SettingsPage() {
         open={confirm === "clear"}
         onOpenChange={(o) => !o && setConfirm(null)}
         title="Clear all data?"
-        description="Every application, interview, reminder, preparation item and uploaded document is deleted from this browser. Your profile and preferences stay. This can't be undone."
+        description="Every application in your Supabase account and every interview, reminder, preparation item and uploaded document stored on this device will be deleted. Your profile and preferences stay. This can't be undone."
         confirmLabel="Clear everything"
         onConfirm={() => {
-          actions.clearAll();
-          void clearFiles(userId).catch(() => undefined);
-          toast.success("All data cleared");
-          setConfirm(null);
+          void actions.clearAll().then(async () => {
+            await clearFiles(userId);
+            toast.success("All data cleared");
+            setConfirm(null);
+          }).catch((error: unknown) => {
+            toast.error("Couldn't clear all data.", {
+              description: error instanceof Error ? error.message : "Please try again.",
+            });
+          });
         }}
       />
     </div>

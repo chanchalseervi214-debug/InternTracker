@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { dehydrateStore } from "./store";
 import { AuthContext, type AuthContextValue } from "./auth-state";
 import { supabase } from "./supabase";
 
@@ -14,8 +15,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
+      if (event === "SIGNED_OUT") dehydrateStore();
       setSession(nextSession);
       setError(null);
       setLoading(false);

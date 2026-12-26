@@ -17,7 +17,18 @@ import {
   type ReminderInput,
   type Settings,
   type Status,
+  type TimelineEvent,
 } from "./types";
+import {
+  deleteAllApplications,
+  deleteApplication as deleteRemoteApplication,
+  insertApplication,
+  insertApplications,
+  importCachedApplications,
+  listApplications,
+  loadProfile,
+  updateApplication as updateRemoteApplication,
+} from "./supabase-data";
 
 // Legacy data stays at this key; authenticated accounts use separate keys below.
 export const STORAGE_KEY = "interntrack:v1";
@@ -52,7 +63,10 @@ function read(storageKey: string): AppState | null {
 function persist(): boolean {
   if (!activeStorageKey) return false;
   try {
-    window.localStorage.setItem(activeStorageKey, JSON.stringify(state));
+    window.localStorage.setItem(
+      activeStorageKey,
+      JSON.stringify({ ...state, settings: { ...state.settings, photo: "" } }),
+    );
     return true;
   } catch {
     toast.error("Couldn't save — this browser's storage is full or blocked.");
@@ -64,36 +78,142 @@ export function userStorageKey(userId: string): string {
   return `${STORAGE_KEY}:user:${userId}`;
 }
 
-export function hydrateStore(userId: string, profile?: Pick<Settings, "name" | "email">) {
+function timelineFor(app: Application): TimelineEvent[] {
+  return [
+    { id: uid(), date: app.appliedOn, label: "Application submitted", status: "applied" },
+    ...(app.status === "applied"
+      ? []
+      : [
+          {
+            id: uid(),
+            date: app.createdAt.slice(0, 10) || app.appliedOn,
+            label: `Marked as ${STATUS_LABEL[app.status]}`,
+            status: app.status,
+          },
+        ]),
+  ];
+}
+
+function localApplication(app: Application): Application {
+  return { ...app, timeline: timelineFor(app) };
+}
+
+function listenToStorageChanges() {
+  if (storageListenerInstalled) return;
+  window.addEventListener("storage", (e) => {
+    if (e.key !== activeStorageKey || !activeStorageKey) return;
+    state = read(activeStorageKey) ?? state;
+    emit();
+  });
+  storageListenerInstalled = true;
+}
+
+export async function hydrateStore(
+  userId: string,
+  defaults: Pick<Settings, "name" | "email"> = { name: "", email: "" },
+): Promise<void> {
   if (!userId) throw new Error("A signed-in user is required to load the store.");
   if (hydratedUserId === userId) return;
-  activeStorageKey = userStorageKey(userId);
+  const storageKey = userStorageKey(userId);
+  activeStorageKey = storageKey;
   hydratedUserId = null;
-  state = EMPTY_STATE;
-  const stored = read(activeStorageKey);
+  const stored = read(storageKey);
   state = stored ?? buildSampleState();
   if (!stored) {
-    if (profile) {
+    state = {
+      ...state,
+      settings: {
+        ...state.settings,
+        name: defaults.name.trim() || state.settings.name,
+        email: defaults.email.trim(),
+      },
+    };
+  }
+
+  try {
+    const [initialApplications, { profile, photo }] = await Promise.all([
+      listApplications(userId),
+      loadProfile(userId, defaults),
+    ]);
+    if (activeStorageKey !== storageKey) return;
+
+    const migrationKey = `${storageKey}:supabase-applications-v1`;
+    let applications = initialApplications;
+    let migrationComplete = false;
+    try {
+      migrationComplete = window.localStorage.getItem(migrationKey) === "true";
+    } catch {
+      migrationComplete = false;
+    }
+    if (!migrationComplete) {
+      const remoteIds = new Set(applications.map((app) => app.id));
+      const cachedApplications = state.applications.filter(
+        (app) => !app.isSample && !remoteIds.has(app.id),
+      );
+      if (cachedApplications.length > 0) {
+        await importCachedApplications(userId, cachedApplications);
+        applications = await listApplications(userId);
+      }
+      try {
+        window.localStorage.setItem(migrationKey, "true");
+      } catch {
+        toast.error("Your applications were synced, but this browser couldn't remember the sync marker.");
+      }
+    }
+
+    const cachedApplications = new Map(state.applications.map((app) => [app.id, app]));
+    const remoteApplications = applications.map((app) => {
+      const cached = cachedApplications.get(app.id);
+      return {
+        ...app,
+        documentIds: cached?.documentIds ?? [],
+        timeline: cached?.timeline.length ? cached.timeline : timelineFor(app),
+      };
+    });
+    const fallbackName = defaults.name.trim() || state.settings.name;
+    const fallbackEmail = defaults.email.trim() || state.settings.email;
+    state = {
+      ...state,
+      applications: remoteApplications,
+      reminders: syncApplicationFollowUps(remoteApplications, state.reminders),
+      settings: {
+        ...state.settings,
+        name: profile.full_name ?? fallbackName,
+        email: profile.email ?? fallbackEmail,
+        education: profile.education ?? "",
+        college: profile.college_name ?? "",
+        graduationYear: profile.graduation_year ? String(profile.graduation_year) : "",
+        photo,
+        photoPath: profile.profile_picture_url ?? "",
+      },
+    };
+    persist();
+  } catch (error) {
+    if (activeStorageKey === storageKey) {
+      const cachedApplications = state.applications.filter((app) => !app.isSample);
       state = {
         ...state,
-        settings: {
-          ...state.settings,
-          name: profile.name.trim() || state.settings.name,
-          email: profile.email.trim(),
-        },
+        applications: cachedApplications,
+        reminders: syncApplicationFollowUps(cachedApplications, state.reminders),
+        settings: { ...state.settings, photo: "", photoPath: "" },
       };
-    }
-    persist();
-  }
-  hydratedUserId = userId;
-  if (!storageListenerInstalled) {
-    window.addEventListener("storage", (e) => {
-      if (e.key !== activeStorageKey || !activeStorageKey) return;
-      state = read(activeStorageKey) ?? state;
+      hydratedUserId = userId;
+      persist();
+      listenToStorageChanges();
       emit();
-    });
-    storageListenerInstalled = true;
+    }
+    throw error;
   }
+
+  hydratedUserId = userId;
+  listenToStorageChanges();
+  emit();
+}
+
+export function dehydrateStore() {
+  hydratedUserId = null;
+  activeStorageKey = null;
+  state = EMPTY_STATE;
   emit();
 }
 
@@ -138,28 +258,12 @@ function syncFollowUp(reminders: Reminder[], app: Application): Reminder[] {
   return [...reminders.filter((r) => r.id !== id), next];
 }
 
-function newApplication(input: ApplicationInput): Application {
-  const id = uid();
-  return {
-    ...input,
-    id,
-    documentIds: [],
-    timeline: [
-      { id: uid(), date: input.appliedOn, label: "Application submitted", status: "applied" },
-      ...(input.status === "applied"
-        ? []
-        : [
-            {
-              id: uid(),
-              date: todayStr(),
-              label: `Marked as ${STATUS_LABEL[input.status]}`,
-              status: input.status,
-            },
-          ]),
-    ],
-    isSample: false,
-    createdAt: new Date().toISOString(),
-  };
+function syncApplicationFollowUps(applications: Application[], reminders: Reminder[]): Reminder[] {
+  const appIds = new Set(applications.map((app) => app.id));
+  const retained = reminders.filter(
+    (reminder) => !reminder.id.startsWith("fu-") || appIds.has(reminder.applicationId ?? ""),
+  );
+  return applications.reduce(syncFollowUp, retained);
 }
 
 function set(update: (s: AppState) => AppState) {
@@ -167,6 +271,17 @@ function set(update: (s: AppState) => AppState) {
   state = update(state);
   if (!persist()) state = previous;
   emit();
+}
+
+function setRemote(update: (s: AppState) => AppState) {
+  state = update(state);
+  persist();
+  emit();
+}
+
+function requireUserId(): string {
+  if (!hydratedUserId) throw new Error("Sign in again before changing your saved data.");
+  return hydratedUserId;
 }
 
 export function useAppState(): AppState {
@@ -180,28 +295,37 @@ export function useAppState(): AppState {
 export const getState = () => state;
 
 export const actions = {
-  addApplication(input: ApplicationInput): string {
-    const app = newApplication(input);
-    set((s) => ({
+  async addApplication(input: ApplicationInput): Promise<string> {
+    const app = localApplication(await insertApplication(requireUserId(), input));
+    setRemote((s) => ({
       ...s,
       applications: [app, ...s.applications],
       reminders: syncFollowUp(s.reminders, app),
     }));
     return app.id;
   },
-  importApplications(inputs: ApplicationInput[]) {
-    const apps = inputs.map(newApplication);
-    set((s) => ({
+  async importApplications(inputs: ApplicationInput[]) {
+    const apps = (await insertApplications(requireUserId(), inputs)).map(localApplication);
+    setRemote((s) => ({
       ...s,
       applications: [...apps, ...s.applications],
       reminders: apps.reduce(syncFollowUp, s.reminders),
     }));
   },
-  updateApplication(id: string, patch: Partial<ApplicationInput>) {
-    set((s) => {
+  async updateApplication(id: string, patch: Partial<ApplicationInput>) {
+    const userId = requireUserId();
+    const current = state.applications.find((app) => app.id === id);
+    if (!current) throw new Error("This application is no longer available.");
+    const saved = await updateRemoteApplication(userId, id, patch);
+    setRemote((s) => {
       const current = s.applications.find((a) => a.id === id);
       if (!current) return s;
-      const next: Application = { ...current, ...patch };
+      const next: Application = {
+        ...current,
+        ...saved,
+        documentIds: current.documentIds,
+        timeline: current.timeline,
+      };
       if (patch.status && patch.status !== current.status) {
         next.timeline = [
           ...current.timeline,
@@ -223,11 +347,12 @@ export const actions = {
       };
     });
   },
-  moveApplication(id: string, status: Status) {
-    actions.updateApplication(id, { status });
+  async moveApplication(id: string, status: Status) {
+    await actions.updateApplication(id, { status });
   },
-  deleteApplication(id: string) {
-    set((s) => ({
+  async deleteApplication(id: string) {
+    await deleteRemoteApplication(requireUserId(), id);
+    setRemote((s) => ({
       ...s,
       applications: s.applications.filter((a) => a.id !== id),
       interviews: s.interviews.filter((i) => i.applicationId !== id),
@@ -263,7 +388,11 @@ export const actions = {
       ],
     }));
   },
-  updateReminder(id: string, patch: Partial<ReminderInput>) {
+  async updateReminder(id: string, patch: Partial<ReminderInput>) {
+    if (id.startsWith("fu-") && patch.date) {
+      const app = state.applications.find((a) => followUpId(a.id) === id);
+      if (app) await actions.updateApplication(app.id, { followUpDate: patch.date });
+    }
     set((s) => {
       const reminders = s.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r));
       // An application's own follow-up reminder carries that application's follow-up date.
@@ -286,7 +415,11 @@ export const actions = {
       ),
     }));
   },
-  deleteReminder(id: string) {
+  async deleteReminder(id: string) {
+    if (id.startsWith("fu-")) {
+      const app = state.applications.find((a) => followUpId(a.id) === id);
+      if (app) await actions.updateApplication(app.id, { followUpDate: "" });
+    }
     set((s) => ({
       ...s,
       reminders: s.reminders.filter((r) => r.id !== id),
@@ -367,6 +500,9 @@ export const actions = {
   updateSettings(patch: Partial<Settings>) {
     set((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
   },
+  updateProfileSettings(patch: Partial<Settings>) {
+    setRemote((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  },
   removeSampleData() {
     set((s) => {
       const sampleIds = new Set(s.applications.filter((a) => a.isSample).map((a) => a.id));
@@ -383,8 +519,9 @@ export const actions = {
     });
   },
   /** Removes every record but keeps the profile and preferences. */
-  clearAll() {
-    set((s) => ({ ...EMPTY_STATE, settings: s.settings }));
+  async clearAll() {
+    await deleteAllApplications(requireUserId());
+    setRemote((s) => ({ ...EMPTY_STATE, settings: s.settings }));
   },
 };
 

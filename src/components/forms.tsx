@@ -34,13 +34,21 @@ function normalizeUrl(value: string): string | null {
 
 const NO_APP = "none";
 
-function FormActions({ onCancel, label }: { onCancel: () => void; label: string }) {
+function FormActions({
+  onCancel,
+  label,
+  disabled = false,
+}: {
+  onCancel: () => void;
+  label: string;
+  disabled?: boolean;
+}) {
   return (
     <DialogFooter className="gap-2 pt-2">
       <Button type="button" variant="soft" onClick={onCancel}>
         Cancel
       </Button>
-      <Button type="submit" variant="cta">
+      <Button type="submit" variant="cta" disabled={disabled}>
         {label}
       </Button>
     </DialogFooter>
@@ -67,9 +75,10 @@ function ApplicationForm({ id, onDone }: { id: string | null; onDone: () => void
     notes: existing?.notes ?? "",
   }));
   const [errors, setErrors] = useState<Errors<typeof f>>({});
+  const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof f>(key: K) => (value: (typeof f)[K]) => setF((p) => ({ ...p, [key]: value }));
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const next: Errors<typeof f> = {};
     if (!f.company.trim()) next.company = "Enter the company name.";
@@ -101,18 +110,27 @@ function ApplicationForm({ id, onDone }: { id: string | null; onDone: () => void
       followUpDate: f.followUpDate,
       notes: f.notes.trim(),
     };
-    if (existing) {
-      actions.updateApplication(existing.id, input);
-      toast.success(`${input.company} updated`);
-    } else {
-      actions.addApplication(input);
-      toast.success(`${input.company} added to your applications`);
+    setSaving(true);
+    try {
+      if (existing) {
+        await actions.updateApplication(existing.id, input);
+        toast.success(`${input.company} updated`);
+      } else {
+        await actions.addApplication(input);
+        toast.success(`${input.company} added to your applications`);
+      }
+      onDone();
+    } catch (error) {
+      toast.error("Couldn't save this application.", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSaving(false);
     }
-    onDone();
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField id="app-company" label="Company Name" required value={f.company} onChange={set("company")} error={errors.company} />
         <TextField id="app-role" label="Job Role" required value={f.role} onChange={set("role")} error={errors.role} />
@@ -139,7 +157,11 @@ function ApplicationForm({ id, onDone }: { id: string | null; onDone: () => void
       </div>
       <AreaField id="app-description" label="Job Description" value={f.description} onChange={set("description")} rows={3} />
       <AreaField id="app-notes" label="Personal Notes" value={f.notes} onChange={set("notes")} rows={3} />
-      <FormActions onCancel={onDone} label={existing ? "Save changes" : "Add application"} />
+      <FormActions
+        onCancel={onDone}
+        label={existing ? "Save changes" : "Add application"}
+        disabled={saving}
+      />
     </form>
   );
 }
@@ -309,10 +331,11 @@ function ReminderForm({ target, onDone }: { target: ReminderTarget; onDone: () =
     notes: existing?.notes ?? "",
   }));
   const [errors, setErrors] = useState<Errors<typeof f>>({});
+  const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof f>(key: K) => (value: (typeof f)[K]) => setF((p) => ({ ...p, [key]: value }));
   const isFollowUp = existing?.id.startsWith("fu-") ?? false;
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const next: Errors<typeof f> = {};
     if (!f.title.trim()) next.title = "Describe what to remember.";
@@ -328,18 +351,27 @@ function ReminderForm({ target, onDone }: { target: ReminderTarget; onDone: () =
       date: f.date,
       notes: f.notes.trim(),
     };
-    if (existing) {
-      actions.updateReminder(existing.id, input);
-      toast.success("Reminder updated");
-    } else {
-      actions.addReminder(input);
-      toast.success("Reminder added");
+    setSaving(true);
+    try {
+      if (existing) {
+        await actions.updateReminder(existing.id, input);
+        toast.success("Reminder updated");
+      } else {
+        actions.addReminder(input);
+        toast.success("Reminder added");
+      }
+      onDone();
+    } catch (error) {
+      toast.error("Couldn't save this reminder.", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSaving(false);
     }
-    onDone();
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
       <TextField id="rem-title" label="Reminder" required value={f.title} onChange={set("title")} error={errors.title} placeholder="e.g. Email the recruiter" />
       <div className="grid gap-4 sm:grid-cols-2">
         {!isFollowUp && (
@@ -355,7 +387,11 @@ function ReminderForm({ target, onDone }: { target: ReminderTarget; onDone: () =
       </div>
       <AreaField id="rem-notes" label="Notes" value={f.notes} onChange={set("notes")} />
       <p className="text-xs text-muted-foreground">Reminders show inside InternTrack only — no emails or phone notifications are sent.</p>
-      <FormActions onCancel={onDone} label={existing ? "Save changes" : "Add reminder"} />
+      <FormActions
+        onCancel={onDone}
+        label={existing ? "Save changes" : "Add reminder"}
+        disabled={saving}
+      />
     </form>
   );
 }

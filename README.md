@@ -22,3 +22,9 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Supabase setup
+
+Applications and profile details are stored in Supabase; the other tracker data continues to use the existing browser store. Before using those cloud features, open `supabase-setup.sql` in the Supabase SQL Editor and run it once. It creates the application and profile tables, RLS policies, timestamps, the signup profile trigger, and the private `profile-pictures` bucket and policies. The setup script is manual and is not run by the frontend.
+
+The app uses the existing Supabase client and authenticated session. Profile pictures are stored under the signed-in user's ID and displayed using short-lived signed URLs. Logging out clears in-memory state only; it does not delete Supabase records.

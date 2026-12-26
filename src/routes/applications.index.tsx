@@ -268,9 +268,15 @@ function ApplicationsPage() {
         description="This removes the application with its interviews and reminders. It can't be undone."
         onConfirm={() => {
           if (!deleting) return;
-          actions.deleteApplication(deleting.id);
-          toast.success(`${deleting.company} deleted`);
-          setDeleting(null);
+          const app = deleting;
+          void actions.deleteApplication(app.id).then(() => {
+            toast.success(`${app.company} deleted`);
+            setDeleting(null);
+          }).catch((error: unknown) => {
+            toast.error("Couldn't delete this application.", {
+              description: error instanceof Error ? error.message : "Please try again.",
+            });
+          });
         }}
       />
     </div>

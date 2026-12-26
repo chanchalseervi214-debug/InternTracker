@@ -134,6 +134,7 @@ export interface Settings {
   college: string;
   graduationYear: string;
   photo: string;
+  photoPath?: string;
   theme: "light" | "dark";
   dateFormat: string;
   currency: Currency;

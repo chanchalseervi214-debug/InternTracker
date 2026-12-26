@@ -14,7 +14,7 @@ export function AuthLayout({
   footer: ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh items-center justify-center px-4 py-10">
+    <main className="flex min-h-svh w-full items-center justify-center px-4 py-10">
       <section className="w-full max-w-md rounded-3xl bg-card p-6 text-card-foreground shadow-card sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <Logo />

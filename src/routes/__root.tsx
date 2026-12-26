@@ -10,6 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -183,7 +184,13 @@ function AuthRouteBoundary() {
   const isAuthRoute = pathname === "/login" || pathname === "/signup";
 
   useEffect(() => {
-    if (userId) hydrateStore(userId, { name: profileName, email: profileEmail });
+    if (userId) {
+      void hydrateStore(userId, { name: profileName, email: profileEmail }).catch((error: unknown) => {
+        toast.error("Couldn't load your saved profile and applications.", {
+          description: error instanceof Error ? error.message : "Please try reloading the page.",
+        });
+      });
+    }
   }, [profileEmail, profileName, userId]);
 
   useEffect(() => {
