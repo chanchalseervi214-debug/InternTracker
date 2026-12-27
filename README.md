@@ -1,24 +1,77 @@
-# Canvas Born Website
 
-use the above picture for the website
+# 🚀 InternTrack – Internship Application Tracker
 
-This project was built with [Lovable](https://lovable.dev).
+A responsive web application designed to help students efficiently manage, organize, and track their internship applications in one place.
 
-## Build with Lovable
+## 🌐 Live Demo
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/3948b7f8-adc6-4943-8b1a-a4a66d3140dd).
+**Try the application here:** [InternTrack – Live Website](https://interntrack-ebon.vercel.app)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## 📌 Overview
 
-## Development
+InternTrack simplifies the internship application process by providing students with a centralized dashboard to monitor their applications, track progress, and stay organized throughout their job search journey.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## ✨ Features
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+- **Dashboard Overview:** View statistics of total applications, submitted applications, interviews, and rejections.
+- **Application Management:** Add, organize, and manage internship applications with company names, job roles, application dates, and statuses.
+- **Application Status Tracking:** Monitor the progress of applications through different stages.
+- **CSV Import & Export:** Import existing application data and export records as CSV files for easy data management.
+- **Responsive Design:** User-friendly interface optimized for desktop and mobile devices.
+
+## 🛠️ Tech Stack
+
+| Technology | Purpose |
+| :--- | :--- |
+| React.js | Frontend development |
+| TypeScript | Type safety and maintainable code |
+| Tailwind CSS | Styling and responsive design |
+
+## 📊 Dashboard
+
+The dashboard provides a quick overview of internship application progress, helping students understand their application status at a glance.
+
+## 🎯 Project Objective
+
+To make internship tracking easier for students by replacing manual spreadsheets and scattered records with a simple, organized, and accessible application management system.
+
+## ⚙️ Installation & Setup
+
+Follow these steps to run the project locally.
+
+**1. Clone the repository**
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+```
+
+**2. Navigate to the project folder**
+
+```bash
+cd interntrack
+```
+
+**3. Install dependencies**
+
+```bash
+npm install
+```
+
+**4. Start the development server**
+
+```bash
 npm run dev
 ```
+
+Open the local URL displayed in your terminal to view the application.
+
+## 👩‍💻 Developed By
+
+**Chanchal Seervi**
+
+- GitHub: [@chanchalseervi214-debug](https://github.com/chanchalseervi214-debug)
+- LinkedIn: [chanchalseervi214](https://www.linkedin.com/in/chanchalseervi214/)
+
+---
+
+⭐ If you find this project useful, consider giving it a star!
